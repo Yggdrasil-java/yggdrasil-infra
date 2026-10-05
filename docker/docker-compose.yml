@@ -1,0 +1,122 @@
+services:
+  yggdrasil-backend:
+    image: ghcr.io/yggdrasil-java/yggdrasil-backend:${YGGDRASIL_VERSION:-1.0.0}
+    container_name: yggdrasil-backend
+    depends_on:
+      - lgtm
+    environment:
+      YGGDRASIL_PORT: "8080"
+      YGGDRASIL_ENVIRONMENT: "${YGGDRASIL_ENVIRONMENT:-docker}"
+      YGGDRASIL_SECURITY_ENABLED: "${YGGDRASIL_SECURITY_ENABLED:-true}"
+      YGGDRASIL_JWT_SECRET: "${YGGDRASIL_JWT_SECRET:-yggdrasil-local-hs256-signing-secret-change-in-production-32b}"
+      YGGDRASIL_JWT_ISSUER_URI: "${YGGDRASIL_JWT_ISSUER_URI:-}"
+      YGGDRASIL_SIMULATOR_AUTO_PROVISION: "${YGGDRASIL_SIMULATOR_AUTO_PROVISION:-true}"
+      YGGDRASIL_DATABASE_PROVIDER: "${YGGDRASIL_DATABASE_PROVIDER:-SQLITE}"
+      YGGDRASIL_DB_PATH: "/data/yggdrasil.db"
+      YGGDRASIL_MONGODB_URI: "${YGGDRASIL_MONGODB_URI:-mongodb://mongodb:27017}"
+      YGGDRASIL_MONGODB_DATABASE: "${YGGDRASIL_MONGODB_DATABASE:-yggdrasil}"
+      YGGDRASIL_CACHE_PROVIDER: "${YGGDRASIL_CACHE_PROVIDER:-SQLITE}"
+      YGGDRASIL_CACHE_SQLITE_PATH: "/data/yggdrasil-cache.db"
+      YGGDRASIL_REDIS_URI: "${YGGDRASIL_REDIS_URI:-redis://redis:6379}"
+      YGGDRASIL_REDIS_EVENT_REPLICATION: "${YGGDRASIL_REDIS_EVENT_REPLICATION:-false}"
+      YGGDRASIL_AUDIT_TRACE_POLICY: "${YGGDRASIL_AUDIT_TRACE_POLICY:-ALERTS_ONLY}"
+      YGGDRASIL_ASYNC_WRITE_BEHIND: "${YGGDRASIL_ASYNC_WRITE_BEHIND:-true}"
+      YGGDRASIL_SLA_MAX_EVALUATION_MS: "${YGGDRASIL_SLA_MAX_EVALUATION_MS:-1000}"
+      YGGDRASIL_OTLP_ENABLED: "${YGGDRASIL_OTLP_ENABLED:-true}"
+      YGGDRASIL_OTLP_ENDPOINT: "${YGGDRASIL_OTLP_ENDPOINT:-http://lgtm:4318}"
+    volumes:
+      - yggdrasil_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  yggdrasil-frontend:
+    image: ghcr.io/yggdrasil-java/yggdrasil-frontend:${YGGDRASIL_VERSION:-1.0.0}
+    container_name: yggdrasil-frontend
+    depends_on:
+      yggdrasil-backend:
+        condition: service_healthy
+    ports:
+      - "${YGGDRASIL_HTTP_PORT:-8080}:8080"
+    environment:
+      BACKEND_URL: "http://yggdrasil-backend:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  lgtm:
+    image: grafana/otel-lgtm:0.8.6
+    container_name: yggdrasil-lgtm
+    ports:
+      - "${YGGDRASIL_GRAFANA_PORT:-3000}:3000"
+      - "4317:4317"
+      - "4318:4318"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: "/otel-lgtm/grafana/conf/provisioning/dashboards/yggdrasil/yggdrasil-apm.json"
+    volumes:
+      - yggdrasil_lgtm:/data
+      - ../observability/grafana/provisioning/yggdrasil-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/yggdrasil-dashboards.yaml:ro
+      - ../observability/grafana/dashboards:/otel-lgtm/grafana/conf/provisioning/dashboards/yggdrasil:ro
+      - ../observability/alerts/grafana-alert-rules.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/yggdrasil-alerts.yaml:ro
+    mem_limit: 1g
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:8.0
+    profiles: ["mongodb"]
+    container_name: yggdrasil-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - yggdrasil_mongo:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7.4-alpine
+    profiles: ["redis"]
+    container_name: yggdrasil-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - yggdrasil_redis:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  yggdrasil_data:
+  yggdrasil_lgtm:
+  yggdrasil_mongo:
+  yggdrasil_redis:
