@@ -1,0 +1,81 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: yggdrasil-sre-alerts
+  labels:
+    app.kubernetes.io/name: yggdrasil
+    app.kubernetes.io/part-of: yggdrasil-platform
+spec:
+  groups:
+    - name: yggdrasil.sla.rules
+      interval: 30s
+      rules:
+        - alert: YggdrasilLatencySlaWarning
+          expr: histogram_quantile(0.99, sum by (le) (rate(yggdrasil_evaluations_duration_seconds_bucket[5m]))) > 0.8
+          for: 3m
+          labels:
+            severity: warning
+            service: yggdrasil-backend
+          annotations:
+            summary: "Yggdrasil p99 evaluation latency approaching 1s SLA (> 800ms)"
+            description: "p99 evaluation latency is {{ $value | humanizeDuration }} over the last 5m."
+
+        - alert: YggdrasilLatencySlaBreach
+          expr: histogram_quantile(0.99, sum by (le) (rate(yggdrasil_evaluations_duration_seconds_bucket[5m]))) > 1.0
+          for: 2m
+          labels:
+            severity: critical
+            service: yggdrasil-backend
+          annotations:
+            summary: "Yggdrasil p99 evaluation latency breached 1s SLA"
+            description: "p99 evaluation latency exceeded 1.0s ({{ $value | humanizeDuration }})."
+
+        - alert: YggdrasilHighErrorRate
+          expr: |
+            (
+              sum(rate(http_server_requests_seconds_count{application="yggdrasil-backend",status=~"5.."}[5m]))
+              /
+              clamp_min(sum(rate(http_server_requests_seconds_count{application="yggdrasil-backend"}[5m])), 1e-6)
+            ) > 0.01
+          for: 3m
+          labels:
+            severity: critical
+            service: yggdrasil-backend
+          annotations:
+            summary: "Yggdrasil HTTP 5xx error rate above 1%"
+            description: "5xx error ratio is {{ $value | humanizePercentage }} over the last 5m."
+
+        - alert: YggdrasilJvmHeapHigh
+          expr: |
+            (
+              sum(jvm_memory_used_bytes{application="yggdrasil-backend",area="heap"})
+              /
+              clamp_min(sum(jvm_memory_max_bytes{application="yggdrasil-backend",area="heap"}), 1)
+            ) > 0.85
+          for: 5m
+          labels:
+            severity: warning
+            service: yggdrasil-backend
+          annotations:
+            summary: "Yggdrasil JVM heap utilization above 85%"
+            description: "Heap utilization has remained above 85% for 5 minutes."
+
+        - alert: YggdrasilWebhookDeadLetterNonEmpty
+          expr: max(yggdrasil_webhooks_outbox_dlq_total) > 0
+          for: 5m
+          labels:
+            severity: warning
+            service: yggdrasil-backend
+          annotations:
+            summary: "Yggdrasil Webhook Outbox has messages in Dead Letter Queue"
+            description: "Inspect /api/v1/mandators/{id}/webhooks/outbox for failed downstream webhook deliveries."
+
+        - alert: YggdrasilBackendReplicasDegraded
+          expr: kube_deployment_status_replicas_available{deployment=~".*yggdrasil-backend.*"} < kube_deployment_spec_replicas{deployment=~".*yggdrasil-backend.*"}
+          for: 3m
+          labels:
+            severity: critical
+            service: yggdrasil-backend
+          annotations:
+            summary: "Yggdrasil backend deployment has fewer available replicas than desired"
+            description: "Check pod readiness probes, OOMKills, and node capacity."
