@@ -1,0 +1,79 @@
+global:
+  environment: production
+
+serviceAccount:
+  create: true
+  automountServiceAccountToken: true
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws:iam::ACCOUNT_ID:role/yggdrasil-prod-backend-irsa"
+
+backend:
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 500m
+      memory: 768Mi
+    limits:
+      cpu: 2000m
+      memory: 1536Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 15
+    targetCPUUtilizationPercentage: 65
+    targetMemoryUtilizationPercentage: 75
+  pdb:
+    enabled: true
+    minAvailable: 2
+  config:
+    simulatorAutoProvision: false
+    databaseProvider: MONGODB
+    cacheProvider: REDIS
+    redisEventReplication: true
+    auditTracePolicy: ALERTS_ONLY
+    asyncWriteBehind: true
+    slaMaxEvaluationMs: 1000
+  persistence:
+    enabled: false
+
+frontend:
+  replicaCount: 3
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+  pdb:
+    enabled: true
+    minAvailable: 2
+
+externalSecrets:
+  enabled: true
+  awsRegion: sa-east-1
+  secretName: yggdrasil/prod/runtime
+
+ingress:
+  enabled: true
+  className: alb
+  host: app.yggdrasil.dev
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:sa-east-1:ACCOUNT_ID:certificate/REPLACE_ME"
+    alb.ingress.kubernetes.io/wafv2-acl-arn: "arn:aws:wafv2:sa-east-1:ACCOUNT_ID:regional/webacl/REPLACE_ME"
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+  tls:
+    enabled: false
+
+observability:
+  otlpEnabled: true
+  otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4318"
+  tracingSamplingProbability: "0.2"
+  lgtm:
+    enabled: false
+  serviceMonitor:
+    enabled: true
+  prometheusRule:
+    enabled: true

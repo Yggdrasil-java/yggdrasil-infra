@@ -1,0 +1,137 @@
+nameOverride: ""
+fullnameOverride: ""
+
+global:
+  environment: dev
+
+serviceAccount:
+  create: true
+  name: ""
+  automountServiceAccountToken: false
+  annotations: {}
+
+backend:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/yggdrasil-java/yggdrasil-backend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: 250m
+      memory: 384Mi
+    limits:
+      cpu: 1000m
+      memory: 768Mi
+  terminationGracePeriodSeconds: 45
+  preStopSleepSeconds: 5
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  pdb:
+    enabled: true
+    minAvailable: 1
+  config:
+    securityEnabled: true
+    jwtIssuerUri: ""
+    simulatorAutoProvision: false
+    databaseProvider: SQLITE
+    sqlitePath: /data/yggdrasil.db
+    mongodbDatabase: yggdrasil
+    cacheProvider: SQLITE
+    sqliteCachePath: /data/yggdrasil-cache.db
+    redisEventReplication: false
+    auditTracePolicy: ALERTS_ONLY
+    asyncWriteBehind: true
+    slaMaxEvaluationMs: 1000
+    webhooksEnabled: true
+    javaToolOptions: "-XX:+UseZGC -XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=70.0 -XX:+ExitOnOutOfMemoryError"
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClassName: ""
+
+frontend:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/yggdrasil-java/yggdrasil-frontend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 192Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 75
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+secrets:
+  # Fallback Kubernetes Secret values (used only when externalSecrets.enabled=false)
+  jwtSecret: "change-me-in-dev-minimum-32-bytes-hs256-secret"
+  mongodbUri: "mongodb://mongodb:27017"
+  redisUri: "redis://redis:6379"
+
+externalSecrets:
+  enabled: false
+  refreshInterval: 1h
+  awsRegion: sa-east-1
+  secretName: yggdrasil/prod/runtime
+
+ingress:
+  enabled: true
+  className: nginx
+  host: yggdrasil.local
+  annotations: {}
+  tls:
+    enabled: false
+    secretName: yggdrasil-tls
+
+networkPolicy:
+  enabled: true
+  ingressNamespaceSelector:
+    kubernetes.io/metadata.name: ingress-nginx
+  allowDatabaseCidrs:
+    - 10.0.0.0/8
+
+observability:
+  otlpEnabled: true
+  otlpEndpoint: ""
+  tracingSamplingProbability: "1.0"
+  lgtm:
+    enabled: true
+    image:
+      repository: grafana/otel-lgtm
+      tag: "0.8.6"
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 1536Mi
+  serviceMonitor:
+    enabled: false
+    interval: 15s
+    additionalLabels: {}
+  prometheusRule:
+    enabled: false
+    additionalLabels: {}
+  dashboardConfigMaps:
+    enabled: true

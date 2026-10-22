@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "yggdrasil.fullname" . }}-backend-config
+  labels:
+    {{- include "yggdrasil.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+data:
+  YGGDRASIL_PORT: "8080"
+  YGGDRASIL_ENVIRONMENT: {{ .Values.global.environment | quote }}
+  YGGDRASIL_SECURITY_ENABLED: {{ .Values.backend.config.securityEnabled | quote }}
+  YGGDRASIL_JWT_ISSUER_URI: {{ .Values.backend.config.jwtIssuerUri | quote }}
+  YGGDRASIL_SIMULATOR_AUTO_PROVISION: {{ .Values.backend.config.simulatorAutoProvision | quote }}
+  YGGDRASIL_DATABASE_PROVIDER: {{ .Values.backend.config.databaseProvider | quote }}
+  YGGDRASIL_DB_PATH: {{ .Values.backend.config.sqlitePath | quote }}
+  YGGDRASIL_MONGODB_DATABASE: {{ .Values.backend.config.mongodbDatabase | quote }}
+  YGGDRASIL_CACHE_PROVIDER: {{ .Values.backend.config.cacheProvider | quote }}
+  YGGDRASIL_CACHE_SQLITE_PATH: {{ .Values.backend.config.sqliteCachePath | quote }}
+  YGGDRASIL_REDIS_EVENT_REPLICATION: {{ .Values.backend.config.redisEventReplication | quote }}
+  YGGDRASIL_AUDIT_TRACE_POLICY: {{ .Values.backend.config.auditTracePolicy | quote }}
+  YGGDRASIL_ASYNC_WRITE_BEHIND: {{ .Values.backend.config.asyncWriteBehind | quote }}
+  YGGDRASIL_SLA_MAX_EVALUATION_MS: {{ .Values.backend.config.slaMaxEvaluationMs | quote }}
+  YGGDRASIL_WEBHOOKS_ENABLED: {{ .Values.backend.config.webhooksEnabled | quote }}
+  YGGDRASIL_OTLP_ENABLED: {{ .Values.observability.otlpEnabled | quote }}
+  YGGDRASIL_OTLP_ENDPOINT: {{ include "yggdrasil.otlpEndpoint" . | quote }}
+  YGGDRASIL_TRACING_SAMPLING_PROBABILITY: {{ .Values.observability.tracingSamplingProbability | quote }}
+  JAVA_TOOL_OPTIONS: {{ .Values.backend.config.javaToolOptions | quote }}

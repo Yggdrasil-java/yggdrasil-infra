@@ -1,0 +1,63 @@
+global:
+  environment: staging
+
+serviceAccount:
+  create: true
+  automountServiceAccountToken: true
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws:iam::ACCOUNT_ID:role/yggdrasil-staging-backend-irsa"
+
+backend:
+  replicaCount: 2
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+  pdb:
+    enabled: true
+    minAvailable: 1
+  config:
+    simulatorAutoProvision: true
+    databaseProvider: MONGODB
+    cacheProvider: REDIS
+    redisEventReplication: true
+    auditTracePolicy: ALERTS_ONLY
+  persistence:
+    enabled: false
+
+frontend:
+  replicaCount: 2
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 4
+
+externalSecrets:
+  enabled: true
+  awsRegion: sa-east-1
+  secretName: yggdrasil/staging/runtime
+
+ingress:
+  enabled: true
+  className: alb
+  host: staging.yggdrasil.internal
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:sa-east-1:ACCOUNT_ID:certificate/REPLACE_ME"
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+  tls:
+    enabled: false
+
+observability:
+  otlpEnabled: true
+  otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4318"
+  tracingSamplingProbability: "0.5"
+  lgtm:
+    enabled: false
+  serviceMonitor:
+    enabled: true
+  prometheusRule:
+    enabled: true

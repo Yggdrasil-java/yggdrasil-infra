@@ -1,0 +1,46 @@
+global:
+  environment: dev
+
+backend:
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+  pdb:
+    enabled: false
+  config:
+    simulatorAutoProvision: true
+    databaseProvider: SQLITE
+    cacheProvider: SQLITE
+    auditTracePolicy: ALWAYS
+  persistence:
+    enabled: true
+    size: 2Gi
+
+frontend:
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+  pdb:
+    enabled: false
+
+externalSecrets:
+  enabled: false
+
+ingress:
+  enabled: true
+  className: nginx
+  host: yggdrasil.local
+  annotations:
+    nginx.ingress.kubernetes.io/limit-rps: "50"
+    nginx.ingress.kubernetes.io/proxy-body-size: "4m"
+  tls:
+    enabled: false
+
+observability:
+  otlpEnabled: true
+  lgtm:
+    enabled: true
+  serviceMonitor:
+    enabled: false
+  prometheusRule:
+    enabled: false

@@ -1,0 +1,16 @@
+apiVersion: v2
+name: yggdrasil
+description: Hardened Kubernetes Helm Chart for Yggdrasil Real-Time Decision Engine (Backend + Frontend + LGTM)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - rules-engine
+  - fraud-detection
+  - decision-engine
+  - java25
+  - spring-boot
+  - angular
+maintainers:
+  - name: Matheus José Ferreira de Aguiar
+    email: matheusjfa@outlook.com
