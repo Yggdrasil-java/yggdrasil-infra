@@ -1,0 +1,5 @@
+bucket         = "yggdrasil-terraform-state-sa-east-1"
+key            = "yggdrasil/staging/terraform.tfstate"
+region         = "sa-east-1"
+dynamodb_table = "yggdrasil-terraform-locks"
+encrypt        = true
