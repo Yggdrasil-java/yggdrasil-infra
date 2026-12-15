@@ -53,13 +53,26 @@ yggdrasil-infra/
 
 ## Quick Start
 
-### 1. Docker Compose (Local / Staging)
+### 1. Docker Compose — Zero-Build Control Plane (GHCR `v1.1.0`)
+Pull pre-built, Trivy-verified images (`yggdrasil-frontend` + `yggdrasil-backend` + `grafana/otel-lgtm`) straight from GHCR and manage all Mandators, Lists, Rules, Simulations and 4-Eyes governance visually:
 ```bash
-make compose-up        # Single-node (SQLite + Grafana LGTM)
-make compose-cluster   # Cluster mode (MongoDB + Redis Streams + Grafana LGTM)
+cd docker
+docker compose up -d
+# Studio UI: http://localhost:8080 · Grafana LGTM: http://localhost:3000
+```
+For horizontal cluster mode (MongoDB + Redis Streams):
+```bash
+make compose-cluster
 ```
 
-### 2. Local Kubernetes (`kind` + Helm)
+### 2. Kubernetes via Helm OCI (`ghcr.io`)
+Install directly from GitHub Container Registry without cloning:
+```bash
+helm install yggdrasil oci://ghcr.io/yggdrasil-java/charts/yggdrasil \
+  --version 1.1.0 \
+  --namespace yggdrasil --create-namespace
+```
+Or validate locally with `kind`:
 ```bash
 make kind-up
 make helm-lint

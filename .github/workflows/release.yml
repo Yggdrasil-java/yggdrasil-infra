@@ -1,0 +1,61 @@
+name: Release Helm Chart (GHCR OCI + Attestation)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+
+env:
+  OCI_REGISTRY: ghcr.io
+  OCI_NAMESPACE: ghcr.io/yggdrasil-java/charts
+
+jobs:
+  publish-chart:
+    name: Package, Push OCI Chart & Attest Provenance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.16.4
+
+      - name: Lint Helm Chart across all environments
+        run: |
+          for env in dev staging prod; do
+            helm lint charts/yggdrasil -f "charts/yggdrasil/values-${env}.yaml"
+          done
+
+      - name: Package Helm Chart
+        id: package
+        run: |
+          mkdir -p dist
+          helm package charts/yggdrasil --destination dist
+          CHART_FILE=$(ls dist/yggdrasil-*.tgz)
+          echo "chart_file=${CHART_FILE}" >> "$GITHUB_OUTPUT"
+          echo "Packaged ${CHART_FILE}"
+
+      - name: Log in to GitHub Container Registry (Helm OCI)
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ${{ env.OCI_REGISTRY }} -u "${{ github.actor }}" --password-stdin
+
+      - name: Push Helm Chart to GHCR OCI
+        id: push
+        run: |
+          OUTPUT=$(helm push "${{ steps.package.outputs.chart_file }}" "oci://${{ env.OCI_NAMESPACE }}" 2>&1)
+          echo "$OUTPUT"
+          DIGEST=$(echo "$OUTPUT" | grep -Eo 'sha256:[a-f0-9]{64}' | head -n 1)
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Attest Helm Chart Build Provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.OCI_NAMESPACE }}/yggdrasil
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

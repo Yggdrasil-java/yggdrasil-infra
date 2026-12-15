@@ -14,7 +14,7 @@ jobs:
     name: Validate Docker Compose
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate single-node & cluster compose profiles
         run: |
           docker compose -f docker/docker-compose.yml config -q
@@ -24,8 +24,8 @@ jobs:
     name: Helm Lint & Kubeconform Strict Schema
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
         with:
           version: v3.16.4
       - name: Install kubeconform
@@ -44,8 +44,8 @@ jobs:
     name: Terraform Format & Validate (dev/staging/prod)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.9.8
       - name: Check formatting
@@ -61,7 +61,7 @@ jobs:
     name: Trivy IaC Security Scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Scan Helm Chart, Terraform & Docker Compose
         uses: aquasecurity/trivy-action@v0.36.0
         with:

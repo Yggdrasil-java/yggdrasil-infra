@@ -4,11 +4,27 @@ updates:
     directory: "/terraform/environments/prod"
     schedule:
       interval: weekly
+    groups:
+      terraform-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "hashicorp/aws"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: docker
     directory: "/docker"
     schedule:
       interval: weekly
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
