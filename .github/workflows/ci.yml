@@ -1,0 +1,72 @@
+name: Infrastructure CI (Helm + Kubeconform + Terraform + Trivy)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docker-compose:
+    name: Validate Docker Compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate single-node & cluster compose profiles
+        run: |
+          docker compose -f docker/docker-compose.yml config -q
+          docker compose -f docker/docker-compose.yml --profile mongodb --profile redis config -q
+
+  helm-and-kubeconform:
+    name: Helm Lint & Kubeconform Strict Schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Install kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar -xz
+          sudo mv kubeconform /usr/local/bin/
+      - name: Lint and validate dev, staging & prod manifests
+        run: |
+          for env in dev staging prod; do
+            echo "=== Validating values-${env}.yaml ==="
+            helm lint charts/yggdrasil -f "charts/yggdrasil/values-${env}.yaml"
+            helm template yggdrasil charts/yggdrasil -f "charts/yggdrasil/values-${env}.yaml"               | kubeconform -strict -ignore-missing-schemas -summary
+          done
+
+  terraform-validate:
+    name: Terraform Format & Validate (dev/staging/prod)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: Check formatting
+        run: terraform fmt -check -recursive terraform/
+      - name: Validate environments
+        run: |
+          for env in dev staging prod; do
+            echo "=== Validating terraform/environments/${env} ==="
+            (cd "terraform/environments/${env}" && terraform init -backend=false -input=false && terraform validate)
+          done
+
+  trivy-iac-scan:
+    name: Trivy IaC Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan Helm Chart, Terraform & Docker Compose
+        uses: aquasecurity/trivy-action@0.29.0
+        with:
+          scan-type: config
+          scan-ref: .
+          format: table
+          exit-code: "0"
+          severity: HIGH,CRITICAL
